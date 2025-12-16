@@ -12,7 +12,7 @@ A social media post scheduler that fetches content from RSS feeds, allows for cu
 ## Prerequisites
 - **PHP** >= 7.4 (Tested on PHP 8.2)
 - **MySQL/MariaDB**
-- **Composer** (for d   
+- **Composer** (for dependency) 
 - **Apache/Nginx** or PHP built-in server
 
 ## Installation & Setup
