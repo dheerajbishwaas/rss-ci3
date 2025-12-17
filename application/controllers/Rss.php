@@ -79,9 +79,12 @@ class Rss extends CI_Controller {
         }
 
         // Assign priorities
+        $maxPriority = $this->Post_model->get_max_priority();
         foreach ($posts as $i => &$p) {
-            $p['priority'] = $i + 1;
+            $p['priority'] = $maxPriority + $i + 1;
         }
+        unset($p); // Break the reference with the last element
+
 
         // Save
         foreach ($posts as $p) {

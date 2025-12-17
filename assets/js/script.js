@@ -1,128 +1,148 @@
-document.getElementById('assignForm').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var postId = this.dataset.postId;
-    var formData = new FormData(this);
 
-    fetch(BASE_URL + 'posts/saveAssignment/' + postId, {
-        method: 'POST',
-        body: formData
-    }).then(res => res.json())
-        .then(data => {
-            if (data.status === 'success') {
-                closeModal();
-                alert('Platforms updated');
-                location.reload();
-            } else {
-                alert(data.message || 'Update failed');
-            }
-        });
-});
+$(document).ready(function () {
 
-function openAssignModal(postId, postTitle) {
-    document.getElementById('modalTitle').innerText = postTitle;
-    var form = document.getElementById('assignForm');
-    form.dataset.postId = postId;
+    // ==========================================
+    // 1. Assign Platform Modal Logic
+    // ==========================================
 
-    // Fetch platforms + assigned via AJAX
-    fetch(BASE_URL + 'posts/assign/' + postId)
-        .then(res => res.json())  // <-- parse JSON
-        .then(data => {
-            if (data.status === 'success') {
-                document.getElementById('platformCheckboxes').innerHTML = data.html; // use html property
-                document.getElementById('assignModal').style.display = 'block';
-            } else {
+    // Open Modal
+    $(document).on('click', '.edit-post', function () {
+        var id = $(this).data('id');
+        var title = $(this).data('title');
+
+        $('#modalTitle').text('Assign Platforms: ' + title);
+        $('#currentPostId').val(id);
+        $('#assignModal').show();
+
+        // Fetch platforms
+        $.ajax({
+            url: BASE_URL + 'posts/assign/' + id,
+            method: 'GET',
+            dataType: 'json',
+            success: function (response) {
+                if (response.status === 'success') {
+                    $('#platformCheckboxes').html(response.html);
+                } else {
+                    alert('Error loading platforms');
+                }
+            },
+            error: function () {
                 alert('Failed to load platforms');
             }
-        })
-        .catch(err => {
-            console.error(err);
-            alert('Something went wrong');
         });
-}
+    });
 
-function closeModal() {
-    document.getElementById('assignModal').style.display = 'none';
-}
+    // Close Modal
+    $(document).on('click', '.close-modal', function () {
+        $('#assignModal').hide();
+        $('#platformCheckboxes').empty();
+        $('#currentPostId').val('');
+    });
 
+    // Save Assignment
+    $('#assignForm').on('submit', function (e) {
+        e.preventDefault();
+        var id = $('#currentPostId').val();
+        var formData = $(this).serialize();
 
-var el = document.getElementById('posts-table');
-// var sortable = Sortable.create(el, {
-//     animation: 150,
-//     onEnd: function (evt) {
-//         // Gather new order
-//         var order = [];
-//         el.querySelectorAll('tr').forEach((tr, index) => {
-//             order.push({
-//                 id: tr.getAttribute('data-id'),
-//                 priority: index + 1
-//             });
-//             // Update priority cell immediately
-//             tr.querySelector('.priority').innerText = index + 1;
-//         });
-
-//         // Send AJAX to backend
-//         fetch(BASE_URL + 'posts/reorder', {
-//             method: 'POST',
-//             headers: { 'Content-Type': 'application/json' },
-//             body: JSON.stringify({ order: order })
-//         }).then(res => res.json())
-//             .then(data => {
-//                 if (data.status !== 'success') {
-//                     alert('Priority update failed!');
-//                 }
-//             });
-//     }
-// });
-
-var sortable = Sortable.create(el, {
-    animation: 150,
-    onEnd: function (evt) {
-
-        var order = [];
-
-        el.querySelectorAll('tr').forEach((tr, index) => {
-            let globalPriority = startOffset + index + 1;
-
-            order.push({
-                id: tr.getAttribute('data-id'),
-                priority: globalPriority
-            });
-
-            tr.querySelector('.priority').innerText = globalPriority;
-        });
-
-        fetch(BASE_URL + 'posts/reorder', {
+        $.ajax({
+            url: BASE_URL + 'posts/saveAssignment/' + id,
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ order: order })
+            data: formData,
+            dataType: 'json',
+            success: function (response) {
+                if (response.status === 'success') {
+                    alert(response.message);
+                    $('#assignModal').hide();
+                    location.reload();
+                } else {
+                    alert(response.message || 'Update failed');
+                }
+            },
+            error: function () {
+                alert('Update failed');
+            }
+        });
+    });
+
+
+    // ==========================================
+    // 2. Sortable Logic
+    // ==========================================
+    var el = document.getElementById('posts-table'); // SortableJS works best with raw DOM element
+    if (el) {
+        Sortable.create(el, {
+            animation: 150,
+            onEnd: function (evt) {
+                var order = [];
+
+                // Using jQuery to iterate rows for consistency, though native is fine too
+                $('#posts-table tr').each(function (index) {
+                    // Global priority calculation (requires startOffset to be defined in view)
+                    // If startOffset is not defined, default to 0
+                    var currentStartOffset = (typeof startOffset !== 'undefined') ? startOffset : 0;
+                    var globalPriority = currentStartOffset + index + 1;
+
+                    var $tr = $(this);
+                    var id = $tr.data('id');
+
+                    order.push({
+                        id: id,
+                        priority: globalPriority
+                    });
+
+                    $tr.find('.priority').text(globalPriority);
+                });
+
+                // Send AJAX
+                $.ajax({
+                    url: BASE_URL + 'posts/reorder',
+                    method: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ order: order }),
+                    success: function (data) {
+                        if (data.status !== 'success') {
+                            alert('Priority update failed!');
+                        }
+                    },
+                    error: function () {
+                        alert('Priority update failed!');
+                    }
+                });
+            }
         });
     }
-});
-document.querySelectorAll('.delete-post').forEach(btn => {
-    btn.addEventListener('click', function (e) {
+
+    // ==========================================
+    // 3. Delete Post Logic
+    // ==========================================
+    $(document).on('click', '.delete-post', function (e) {
         e.preventDefault();
         if (!confirm('Are you sure to delete this post?')) return;
 
-        var id = this.dataset.id;
-        var loader = document.getElementById('loader');
+        var id = $(this).data('id');
+        var $loader = $('#loader');
 
-        loader.style.display = 'block'; // show loader
+        $loader.show();
 
-        fetch(BASE_URL + 'posts/delete', {
+        $.ajax({
+            url: BASE_URL + 'posts/delete',
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: 'id=' + id
-        }).then(res => res.json())
-            .then(data => {
-                loader.style.display = 'none'; // hide loader
+            data: { id: id },
+            dataType: 'json', // Expected response format
+            success: function (data) {
+                $loader.hide();
                 if (data.status === 'success') {
-                    location.reload(); // refresh table / pagination
+                    location.reload();
                 } else {
                     alert('Delete failed!');
                 }
-            }).catch(err => {
-                loader.style.display = 'none';
+            },
+            error: function () {
+                $loader.hide();
                 alert('Something went wrong!');
-            });
+            }
+        });
     });
+
 });

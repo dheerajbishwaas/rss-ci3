@@ -3,6 +3,7 @@
 <head>
     <title>RSS Social Scheduler</title>
     <link rel="stylesheet" href="<?php echo base_url('assets/css/style.css'); ?>">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
     <script>
         var BASE_URL = '<?php echo base_url(); ?>';

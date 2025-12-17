@@ -23,26 +23,7 @@ class Posts extends CI_Controller {
         $config['total_rows'] = $this->Post_model->count_all();
         $config['per_page'] = $perPage;
         
-        // Boostrap 4/5 integration for pagination (optional, generic here)
-        $config['full_tag_open'] = '<ul class="pagination">';
-        $config['full_tag_close'] = '</ul>';
-        $config['attributes'] = ['class' => 'page-link'];
-        $config['first_link'] = false;
-        $config['last_link'] = false;
-        $config['first_tag_open'] = '<li class="page-item">';
-        $config['first_tag_close'] = '</li>';
-        $config['prev_link'] = '&laquo';
-        $config['prev_tag_open'] = '<li class="page-item">';
-        $config['prev_tag_close'] = '</li>';
-        $config['next_link'] = '&raquo';
-        $config['next_tag_open'] = '<li class="page-item">';
-        $config['next_tag_close'] = '</li>';
-        $config['last_tag_open'] = '<li class="page-item">';
-        $config['last_tag_close'] = '</li>';
-        $config['cur_tag_open'] = '<li class="page-item active"><a href="#" class="page-link">';
-        $config['cur_tag_close'] = '<span class="sr-only">(current)</span></a></li>';
-        $config['num_tag_open'] = '<li class="page-item">';
-        $config['num_tag_close'] = '</li>';
+
 
         $this->pagination->initialize($config);
 
@@ -50,6 +31,18 @@ class Posts extends CI_Controller {
         $data['pager'] = $this->pagination->create_links();
         $data['currentPage'] = ($offset / $perPage) + 1; 
         $data['perPage'] = $perPage;
+
+        // Fetch assigned platforms
+        $assignedPlatforms = [];
+        $postIds = array_column($data['posts'], 'id');
+        
+        if (!empty($postIds)) {
+            $assignedPlatformsRaw = $this->Post_platform_model->get_platforms_for_posts($postIds);
+             foreach ($assignedPlatformsRaw as $ap) {
+                $assignedPlatforms[$ap['post_id']][] = $ap['name'];
+            }
+        }
+        $data['assignedPlatforms'] = $assignedPlatforms;
 
         $this->load->view('templates/header');
         $this->load->view('posts/index', $data);
@@ -75,13 +68,7 @@ class Posts extends CI_Controller {
         }
         
         $config['per_page'] = $perPage;
-        $config['full_tag_open'] = '<ul class="pagination">';
-        $config['full_tag_close'] = '</ul>';
-        $config['attributes'] = ['class' => 'page-link']; 
-        $config['cur_tag_open'] = '<li class="page-item active"><a href="#" class="page-link">';
-        $config['cur_tag_close'] = '</a></li>';
-        $config['num_tag_open'] = '<li class="page-item">';
-        $config['num_tag_close'] = '</li>';
+
         
         if ($platformId) {
              $config['suffix'] = '?platform=' . $platformId;
@@ -166,17 +153,12 @@ class Posts extends CI_Controller {
         $assigned = $this->Post_platform_model->get_by_post_id($postId);
         $assignedIds = array_column($assigned, 'platform_id');
 
-        $html = "";
+        $data = [
+            'platforms' => $platforms,
+            'assignedIds' => $assignedIds
+        ];
 
-        foreach ($platforms as $p) {
-            $checked = in_array($p['id'], $assignedIds) ? 'checked' : '';
-            $html .= "
-            <label style='display:block;margin-bottom:5px'>
-                <input type='checkbox' name='platforms[]' value='{$p['id']}' $checked>
-                {$p['name']}
-            </label>
-        ";
-        }
+        $html = $this->load->view('posts/partials/platform_checkboxes', $data, TRUE);
 
         $this->output->set_content_type('application/json')->set_output(json_encode([
             'status' => 'success',

@@ -108,4 +108,10 @@ class Post_model extends CI_Model {
         $this->db->group_by('posts.id');
         return $this->db->count_all_results();
     }
+    public function get_max_priority()
+    {
+        $this->db->select_max('priority');
+        $result = $this->db->get($this->table)->row_array();
+        return isset($result['priority']) ? $result['priority'] : 0;
+    }
 }
